@@ -1,0 +1,670 @@
+{% extends "base.html" %}
+
+{% block title %}Staff Dashboard - MarketMan{% endblock %}
+{% block page_title %}STAFF DASHBOARD{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    
+    <div class="card lg:col-span-2">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-semibold text-gray-800">Current Inventory</h3>
+            <button class="btn-primary" onclick="openAddItemModal()">Add Item</button>
+        </div>
+        
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="text-left p-3 font-semibold">Product ID</th>
+                        <th class="text-left p-3 font-semibold">Product Name</th>
+                        <th class="text-left p-3 font-semibold">Manufacturer</th>
+                        <th class="text-right p-3 font-semibold">Quantity</th>
+                        <th class="text-right p-3 font-semibold">Price</th>
+                        <th class="text-left p-3 font-semibold">Expiry Date</th>
+                        <th class="text-center p-3 font-semibold">Status</th>
+                        <th class="text-center p-3 font-semibold">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="inventory-table">
+                    <tr class="border-t">
+                        <td class="p-3" colspan="8" class="text-center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-xl font-semibold text-gray-800">⚠️ Expiry Alerts</h3>
+            <span class="status-badge status-alert" id="alert-count">0 items</span>
+        </div>
+        
+        <div class="space-y-3 max-h-96 overflow-y-auto" id="expiry-alerts">
+            <p class="text-gray-500 text-center py-8">No items expiring soon</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 class="text-xl font-semibold text-gray-800 mb-4">Quick Actions</h3>
+        
+        <div class="space-y-3">
+            <button onclick="openAddItemModal()" class="w-full p-4 bg-blue-50 hover:bg-blue-100 rounded-lg text-left transition">
+                <div class="font-semibold text-blue-700">📦 Add New Stock</div>
+                <div class="text-sm text-gray-600">Record new inventory items</div>
+            </button>
+            
+            <button onclick="openWasteModal()" class="w-full p-4 bg-orange-50 hover:bg-orange-100 rounded-lg text-left transition">
+                <div class="font-semibold text-orange-700">🗑️ Record Waste</div>
+                <div class="text-sm text-gray-600">Log expired or damaged items</div>
+            </button>
+        </div>
+
+        <!-- Waste Summary Card -->
+        <div class="mt-6 p-4 bg-gradient-to-r from-orange-50 to-red-50 rounded-lg border border-orange-200">
+            <h4 class="font-semibold text-gray-800 mb-3">📊 Waste Summary</h4>
+            <div class="space-y-2 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Today:</span>
+                    <span class="font-semibold text-orange-700" id="waste-today">$0.00</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">This Week:</span>
+                    <span class="font-semibold text-red-700" id="waste-week">$0.00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card lg:col-span-2">
+        <h3 class="text-xl font-semibold text-gray-800 mb-4">Recent Activity</h3>
+        
+        <div class="space-y-3" id="recent-activity">
+            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white">
+                        📦
+                    </div>
+                    <div>
+                        <div class="font-semibold">Loading activity...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Item Modal (unchanged) -->
+<div id="addItemModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-800">Add New Product</h2>
+            <button onclick="closeAddItemModal()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+        </div>
+        
+        <form id="addItemForm" class="space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Product ID *</label>
+                    <input type="text" name="product_id" required 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                           placeholder="e.g., PRD-001">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Product Name *</label>
+                    <input type="text" name="product_name" required 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                           placeholder="e.g., Fresh Apples">
+                </div>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Manufacturer Name *</label>
+                <input type="text" name="manufacturer_name" required 
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                       placeholder="e.g., Fresh Farms Co.">
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Manufactured Date</label>
+                    <input type="date" name="manufactured_date" 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Expiry Date</label>
+                    <input type="date" name="expiry_date" 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">MRP *</label>
+                    <input type="number" name="mrp" step="0.01" required 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                           placeholder="0.00">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Selling Price *</label>
+                    <input type="number" name="price" step="0.01" required 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                           placeholder="0.00">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Quantity *</label>
+                    <input type="number" name="quantity" required 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                           placeholder="0">
+                </div>
+            </div>
+            
+            <div class="flex gap-4 mt-6">
+                <button type="submit" class="flex-1 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg font-semibold hover:from-blue-600 hover:to-purple-700 transition">
+                    Add Product
+                </button>
+                <button type="button" onclick="closeAddItemModal()" class="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition">
+                    Cancel
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Item Modal (unchanged) -->
+<div id="editItemModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-800">Edit Product: <span id="editProductIdTitle"></span></h2>
+            <button onclick="closeEditItemModal()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+        </div>
+        
+        <form id="editItemForm" class="space-y-4">
+            <input type="hidden" name="product_id" id="edit-product-id">
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Product ID (Read-only)</label>
+                    <input type="text" id="edit-product-id-display" disabled 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 cursor-not-allowed">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Product Name *</label>
+                    <input type="text" name="product_name" id="edit-product-name" required 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Manufacturer Name *</label>
+                <input type="text" name="manufacturer_name" id="edit-manufacturer-name" required 
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            </div>
+            
+            <div class="grid grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Manufactured Date</label>
+                    <input type="date" name="manufactured_date" id="edit-manufactured-date"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Expiry Date</label>
+                    <input type="date" name="expiry_date" id="edit-expiry-date"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Quantity</label>
+                    <input type="number" name="quantity" id="edit-quantity"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">MRP *</label>
+                    <input type="number" name="mrp" step="0.01" id="edit-mrp" required 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Selling Price *</label>
+                    <input type="number" name="price" step="0.01" id="edit-price" required 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+            </div>
+
+            <div class="flex gap-4 mt-6">
+                <button type="submit" class="flex-1 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg font-semibold hover:from-blue-600 hover:to-purple-700 transition">
+                    Save Changes
+                </button>
+                <button type="button" onclick="closeEditItemModal()" class="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition">
+                    Cancel
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- NEW: Waste Logging Modal -->
+<div id="wasteModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-800">🗑️ Record Waste</h2>
+            <button onclick="closeWasteModal()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+        </div>
+        
+        <form id="wasteForm" class="space-y-4">
+            <div class="bg-orange-50 border-l-4 border-orange-500 p-4 mb-4">
+                <p class="text-sm text-orange-800">
+                    ⚠️ Recording waste will automatically reduce inventory quantities. This action cannot be undone.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Product ID *</label>
+                    <input type="text" name="product_id" id="waste-product-id" required 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                           placeholder="e.g., PRD-001"
+                           list="product-list">
+                    <datalist id="product-list"></datalist>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Quantity Wasted *</label>
+                    <input type="number" name="quantity" id="waste-quantity" required min="1"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                           placeholder="0">
+                </div>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Waste Cause *</label>
+                <select name="cause_id" id="waste-cause" required 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent">
+                    <option value="">Select a cause...</option>
+                </select>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Notes (Optional)</label>
+                <textarea name="notes" id="waste-notes" rows="3"
+                          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                          placeholder="Add any additional details about this waste..."></textarea>
+            </div>
+            
+            <div id="waste-product-info" class="hidden p-4 bg-gray-50 rounded-lg text-sm">
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <span class="text-gray-600">Product:</span>
+                        <span class="font-semibold ml-2" id="info-product-name">-</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Available:</span>
+                        <span class="font-semibold ml-2" id="info-quantity">-</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Unit Cost:</span>
+                        <span class="font-semibold ml-2" id="info-price">-</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Estimated Loss:</span>
+                        <span class="font-semibold ml-2 text-red-600" id="info-total">-</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex gap-4 mt-6">
+                <button type="submit" class="flex-1 py-3 bg-gradient-to-r from-orange-500 to-red-600 text-white rounded-lg font-semibold hover:from-orange-600 hover:to-red-700 transition">
+                    Record Waste
+                </button>
+                <button type="button" onclick="closeWasteModal()" class="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition">
+                    Cancel
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<!-- ... (all your existing code above) ... -->
+
+{% block scripts %}
+<script>
+// Global variable to store inventory data
+let currentInventoryData = []; 
+let wasteCauses = [];
+
+function openAddItemModal() {
+    document.getElementById('addItemModal').classList.remove('hidden');
+}
+
+function closeAddItemModal() {
+    document.getElementById('addItemModal').classList.add('hidden');
+    document.getElementById('addItemForm').reset();
+}
+
+function closeEditItemModal() {
+    document.getElementById('editItemModal').classList.add('hidden');
+    document.getElementById('editItemForm').reset();
+}
+
+function openEditItemModal(productId) {
+    const product = currentInventoryData.find(item => item.id === productId);
+    
+    if (!product) {
+        alert('Product data not found!');
+        return;
+    }
+
+    document.getElementById('editProductIdTitle').textContent = productId;
+    document.getElementById('edit-product-id').value = productId;
+    document.getElementById('edit-product-id-display').value = productId;
+    document.getElementById('edit-product-name').value = product.name;
+    document.getElementById('edit-manufacturer-name').value = product.category;
+    document.getElementById('edit-quantity').value = product.quantity;
+    document.getElementById('edit-price').value = product.value.toFixed(2); 
+    document.getElementById('edit-mrp').value = product.mrp.toFixed(2);
+    document.getElementById('edit-expiry-date').value = product.expiry_date || '';
+    document.getElementById('edit-manufactured-date').value = product.manufactured_date || '';
+    
+    document.getElementById('editItemModal').classList.remove('hidden');
+}
+
+// NEW: Waste Modal Functions
+async function openWasteModal() {
+    // Load waste causes
+    if (wasteCauses.length === 0) {
+        try {
+            const response = await fetch('/api/staff/waste-causes');
+            wasteCauses = await response.json();
+            
+            const causeSelect = document.getElementById('waste-cause');
+            causeSelect.innerHTML = '<option value="">Select a cause...</option>';
+            wasteCauses.forEach(cause => {
+                const option = document.createElement('option');
+                option.value = cause.cause_id;
+                option.textContent = `${cause.cause_name} - ${cause.cause_description}`;
+                causeSelect.appendChild(option);
+            });
+        } catch (error) {
+            console.error('Error loading waste causes:', error);
+        }
+    }
+    
+    // Populate product datalist
+    const productList = document.getElementById('product-list');
+    productList.innerHTML = '';
+    currentInventoryData.forEach(product => {
+        const option = document.createElement('option');
+        option.value = product.id;
+        option.textContent = `${product.id} - ${product.name}`;
+        productList.appendChild(option);
+    });
+    
+    document.getElementById('wasteModal').classList.remove('hidden');
+}
+
+function closeWasteModal() {
+    document.getElementById('wasteModal').classList.add('hidden');
+    document.getElementById('wasteForm').reset();
+    document.getElementById('waste-product-info').classList.add('hidden');
+}
+
+// Update product info when product ID changes
+document.addEventListener('DOMContentLoaded', () => {
+    const productIdInput = document.getElementById('waste-product-id');
+    const quantityInput = document.getElementById('waste-quantity');
+    
+    if (productIdInput && quantityInput) {
+        productIdInput.addEventListener('input', updateWasteInfo);
+        quantityInput.addEventListener('input', updateWasteInfo);
+    }
+});
+
+function updateWasteInfo() {
+    const productId = document.getElementById('waste-product-id').value;
+    const quantity = parseInt(document.getElementById('waste-quantity').value) || 0;
+    const product = currentInventoryData.find(p => p.id === productId);
+    
+    const infoDiv = document.getElementById('waste-product-info');
+    
+    if (product) {
+        document.getElementById('info-product-name').textContent = product.name;
+        document.getElementById('info-quantity').textContent = product.quantity;
+        document.getElementById('info-price').textContent = `$${product.value.toFixed(2)}`;
+        document.getElementById('info-total').textContent = `$${(product.value * quantity).toFixed(2)}`;
+        infoDiv.classList.remove('hidden');
+    } else {
+        infoDiv.classList.add('hidden');
+    }
+}
+
+// Form Submissions
+document.getElementById('addItemForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const data = Object.fromEntries(formData.entries());
+    
+    try {
+        const response = await fetch('/api/staff/add-product', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert('Product added successfully!');
+            closeAddItemModal();
+            loadStaffDashboard();
+        } else {
+            alert('Error: ' + (result.error || 'Failed to add product'));
+        }
+    } catch (error) {
+        console.error('Error adding product:', error);
+        alert('Error adding product. Please try again.');
+    }
+});
+
+document.getElementById('editItemForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const data = Object.fromEntries(formData.entries());
+    const productId = data.product_id;
+    delete data.product_id;
+
+    try {
+        const response = await fetch(`/api/staff/update-product/${productId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert('Product updated successfully!');
+            closeEditItemModal();
+            loadStaffDashboard();
+        } else {
+            alert('Error: ' + (result.error || 'Failed to update product'));
+        }
+    } catch (error) {
+        console.error('Error updating product:', error);
+        alert('Error updating product. Please try again.');
+    }
+});
+
+// NEW: Waste Form Submission
+document.getElementById('wasteForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const data = Object.fromEntries(formData.entries());
+    
+    if (!confirm(`Are you sure you want to record ${data.quantity} units of ${data.product_id} as waste?`)) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/staff/log-waste', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert(`✅ Waste logged successfully!\n\nProduct: ${result.product_name}\nRemaining quantity: ${result.remaining_quantity}`);
+            closeWasteModal();
+            loadStaffDashboard();
+        } else {
+            alert('❌ Error: ' + (result.error || 'Failed to log waste'));
+        }
+    } catch (error) {
+        console.error('Error logging waste:', error);
+        alert('Error logging waste. Please try again.');
+    }
+});
+
+async function loadStaffDashboard() {
+    try {
+        // Load inventory
+        const invRes = await fetch('/api/staff/inventory');
+        const inventory = await invRes.json();
+        currentInventoryData = inventory;
+        
+        const inventoryTable = document.getElementById('inventory-table');
+        if (inventory.length === 0) {
+            inventoryTable.innerHTML = '<tr><td colspan="8" class="p-3 text-center text-gray-500">No products in inventory</td></tr>';
+        } else {
+            inventoryTable.innerHTML = inventory.map(item => {
+                const daysUntilExpiry = item.expiry_date ? 
+                    Math.ceil((new Date(item.expiry_date) - new Date()) / (1000 * 60 * 60 * 24)) : null;
+                
+                let statusBadge = '<span class="status-badge status-complete">Good</span>';
+                if (daysUntilExpiry !== null && daysUntilExpiry <= 7) {
+                    statusBadge = '<span class="status-badge status-alert">Expiring Soon</span>';
+                } else if (daysUntilExpiry !== null && daysUntilExpiry <= 14) {
+                    statusBadge = '<span class="status-badge status-pending">Monitor</span>';
+                }
+                
+                return `
+                    <tr class="border-t hover:bg-gray-50">
+                        <td class="p-3 font-medium">${item.id}</td>
+                        <td class="p-3">${item.name}</td>
+                        <td class="p-3">${item.category}</td>
+                        <td class="p-3 text-right">${item.quantity}</td>
+                        <td class="p-3 text-right">$${item.value.toFixed(2)}</td>
+                        <td class="p-3">${item.expiry_date || 'N/A'}</td>
+                        <td class="p-3 text-center">${statusBadge}</td>
+                        <td class="p-3 text-center">
+                            <button onclick="openEditItemModal('${item.id}')" 
+                                    class="text-blue-600 hover:text-blue-800 font-semibold text-sm">
+                                Edit
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        
+        // Load expiry alerts
+        const alertRes = await fetch('/api/staff/expiry-alerts');
+        const alerts = await alertRes.json();
+        
+        const alertCount = document.getElementById('alert-count');
+        alertCount.textContent = `${alerts.length} items`;
+        
+        const alertsDiv = document.getElementById('expiry-alerts');
+        if (alerts.length === 0) {
+            alertsDiv.innerHTML = '<p class="text-gray-500 text-center py-8">No items expiring soon</p>';
+        } else {
+            alertsDiv.innerHTML = alerts.map(alert => `
+                <div class="p-4 bg-red-50 border-l-4 border-red-500 rounded">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="font-semibold text-red-800">${alert.name}</div>
+                            <div class="text-sm text-red-600">${alert.category}</div>
+                            <div class="text-sm text-gray-600 mt-1">Quantity: ${alert.quantity}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-bold text-red-700">${alert.days_until_expiry} days</div>
+                            <div class="text-xs text-gray-600">${alert.expiry_date}</div>
+                        </div>
+                    </div>
+                    <div class="text-xs text-gray-600 mt-2">${alert.message}</div>
+                </div>
+            `).join('');
+        }
+        
+        // Load waste summary
+        const wasteRes = await fetch('/api/staff/waste-summary');
+        const wasteSummary = await wasteRes.json();
+        
+        document.getElementById('waste-today').textContent = `$${wasteSummary.today.toFixed(2)}`;
+        document.getElementById('waste-week').textContent = `$${wasteSummary.week.toFixed(2)}`;
+        
+        // Load recent activity (including waste)
+        const recentWasteRes = await fetch('/api/staff/recent-waste');
+        const recentWaste = await recentWasteRes.json();
+        
+        const activityDiv = document.getElementById('recent-activity');
+        
+        if (recentWaste.length === 0) {
+            activityDiv.innerHTML = `
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 bg-gray-400 rounded-full flex items-center justify-center text-white">
+                            ℹ️
+                        </div>
+                        <div>
+                            <div class="font-semibold">No recent activity</div>
+                            <div class="text-sm text-gray-600">Activity will appear here</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else {
+            activityDiv.innerHTML = recentWaste.map(waste => `
+                <div class="flex items-center justify-between p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center text-white">
+                            🗑️
+                        </div>
+                        <div>
+                            <div class="font-semibold text-orange-800">Waste Recorded</div>
+                            <div class="text-sm text-gray-700">${waste.product_name} - ${waste.quantity} units</div>
+                            <div class="text-xs text-gray-600 mt-1">Cause: ${waste.cause} | Value: $${waste.total_value.toFixed(2)}</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm text-gray-500">${waste.logged_at}</div>
+                        <div class="text-xs text-gray-400">by ${waste.logged_by}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+    } catch (error) {
+        console.error('Error loading staff dashboard:', error);
+        alert('Error loading dashboard data. Please refresh the page.');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', loadStaffDashboard);
+</script>
+{% endblock %}
+
+{% endblock %}

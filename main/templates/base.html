@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}MarketMan{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <style>
+        body { background: #f5f7fa; }
+        .sidebar { background: #1e293b; color: #e2e8f0; min-height: 100vh; width: 256px; position: fixed; }
+        .sidebar-item {
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-radius: 8px;
+        }
+        .sidebar-item:hover { background: #334155; }
+        .sidebar-item.active { background: #4f46e5; color: white; font-weight: 600; }
+        .main-content { margin-left: 256px; }
+        .card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .btn-primary {
+            background: #4f46e5; color: white; padding: 10px 20px;
+            border-radius: 8px; font-weight: 600; cursor: pointer; transition: background 0.2s;
+        }
+        .btn-primary:hover { background: #4338ca; }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .status-complete { background: #dcfce7; color: #166534; }
+        .status-pending { background: #fef3c7; color: #92400e; }
+        .status-alert { background: #fee2e2; color: #991b1b; }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="flex">
+    <!-- Sidebar -->
+    <aside class="sidebar p-4 flex flex-col">
+        <div class="flex items-center space-x-3 mb-8 px-2">
+            <div class="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center">
+                <span class="text-white text-xl font-bold">M</span>
+            </div>
+            <span class="text-xl font-bold">MarketMan</span>
+        </div>
+        
+        <nav class="flex-grow space-y-2">
+            <!-- COMMON LINKS -->
+            <a href="{{ url_for('staff_dashboard') }}" 
+               class="sidebar-item {% if request.endpoint == 'staff_dashboard' %}active{% endif %}">
+                <span>💳</span>
+                <span>POS Dashboard</span>
+            </a>
+            <a href="{{ url_for('staff_inventory_dashboard') }}" 
+               class="sidebar-item {% if request.endpoint == 'staff_inventory_dashboard' %}active{% endif %}">
+                <span>📦</span>
+                <span>Inventory</span>
+            </a>
+
+            <!-- MANAGER-ONLY LINKS -->
+            {% if session.get('user_role') == 'manager' %}
+            <a href="{{ url_for('manager_dashboard') }}" 
+                class="sidebar-item {% if request.endpoint == 'manager_dashboard' %}active{% endif %}">
+                <span>📈</span>
+                <span>Manager Dashboard</span>
+            </a>
+            <a href="{{ url_for('manager_sales_reports') }}" 
+                class="sidebar-item {% if request.endpoint == 'manager_sales_reports' %}active{% endif %}">
+                <span>📋</span>
+                <span>Sales Reports</span>
+            </a>
+            {% endif %}
+            
+            <hr class="my-4 border-gray-700">
+            
+            <!-- QUICK SWITCH (WITH ROLE LOGIC) -->
+            <div class="px-3 py-2 text-xs text-gray-400">Quick Switch (Demo)</div>
+
+            <!-- Manager can switch to Staff view -->
+            {% if session.get('user_role') == 'manager' %}
+            <a href="/set_role/staff" class="sidebar-item text-sm">
+                <span>👤</span>
+                <span>Switch to Staff</span>
+            </a>
+            {% endif %}
+
+            <!-- Reload current view -->
+            <a href="/set_role/{{ session.get('user_role') }}" class="sidebar-item text-sm">
+                <span>🔄</span>
+                <span>Reload My View</span>
+            </a>
+        </nav>
+        
+        <div class="mt-auto">
+            <a href="{{ url_for('logout') }}" class="sidebar-item hover:bg-red-500/20 text-red-300 hover:text-red-200">
+                <span>🚪</span>
+                <span>Logout</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content flex-1">
+        <div class="p-8">
+            <header class="mb-6 flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">{% block page_title %}Dashboard{% endblock %}</h1>
+                    <p class="text-gray-600 text-sm">
+                        Welcome back, {{ session.get('username', 'User') }} 
+                        <span class="inline-block px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs ml-2">
+                            {{ session.get('user_role', 'user')|upper }}
+                        </span>
+                    </p>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button class="p-2 hover:bg-gray-200 rounded-full transition">🔔</button>
+                    <a href="{{ url_for('logout') }}" class="p-2 hover:bg-gray-200 rounded-lg transition text-sm font-semibold text-gray-600">
+                        Logout
+                    </a>
+                </div>
+            </header>
+            
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

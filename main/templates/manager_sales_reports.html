@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Sales Reports - MarketMan{% endblock %}
+{% block page_title %}SALES REPORTS{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="card">
+            <div class="text-sm text-gray-600 mb-1">Total Sales</div>
+            <div class="text-2xl font-bold text-gray-800" id="total-sales">$0.00</div>
+        </div>
+        <div class="card">
+            <div class="text-sm text-gray-600 mb-1">Transactions</div>
+            <div class="text-2xl font-bold text-gray-800" id="total-transactions">0</div>
+        </div>
+        <div class="card">
+            <div class="text-sm text-gray-600 mb-1">Items Sold</div>
+            <div class="text-2xl font-bold text-gray-800" id="total-items">0</div>
+        </div>
+        <div class="card">
+            <div class="text-sm text-gray-600 mb-1">Avg Transaction</div>
+            <div class="text-2xl font-bold text-gray-800" id="avg-transaction">$0.00</div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">Filters</h3>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Start Date</label>
+                <input type="date" id="start-date" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">End Date</label>
+                <input type="date" id="end-date" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Product ID</label>
+                <input type="text" id="product-filter" placeholder="Search product..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Sold By</label>
+                <input type="text" id="seller-filter" placeholder="Search seller..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+            </div>
+        </div>
+        <div class="flex gap-3 mt-4">
+            <button onclick="applyFilters()" class="btn-primary">Apply Filters</button>
+            <button onclick="clearFilters()" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">Clear</button>
+            <button onclick="exportCSV()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">Export CSV</button>
+        </div>
+    </div>
+
+    <!-- Sales Table -->
+    <div class="card">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">Sales Transactions</h3>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="text-left p-3 font-semibold">Sale ID</th>
+                        <th class="text-left p-3 font-semibold">Product</th>
+                        <th class="text-right p-3 font-semibold">Quantity</th>
+                        <th class="text-right p-3 font-semibold">Unit Price</th>
+                        <th class="text-right p-3 font-semibold">Total</th>
+                        <th class="text-left p-3 font-semibold">Payment</th>
+                        <th class="text-left p-3 font-semibold">Sold By</th>
+                        <th class="text-left p-3 font-semibold">Date</th>
+                    </tr>
+                </thead>
+                <tbody id="sales-table">
+                    <tr>
+                        <td colspan="8" class="p-3 text-center text-gray-500">Loading sales data...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Top Products -->
+    <div class="card">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">Top Selling Products</h3>
+        <div id="top-products" class="space-y-3">
+            <p class="text-gray-500 text-center py-4">Loading...</p>
+        </div>
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+let currentFilters = {};
+
+async function loadSalesReports() {
+    try {
+        // Build query string
+        const params = new URLSearchParams(currentFilters);
+        
+        // Load sales data
+        const salesRes = await fetch(`/api/manager/sales-reports?${params}`);
+        const sales = await salesRes.json();
+        
+        // Load summary
+        const summaryRes = await fetch(`/api/manager/sales-summary?${params}`);
+        const summary = await summaryRes.json();
+        
+        // Update summary cards
+        document.getElementById('total-sales').textContent = `$${summary.total_sales.toFixed(2)}`;
+        document.getElementById('total-transactions').textContent = summary.transaction_count;
+        document.getElementById('total-items').textContent = summary.total_items;
+        document.getElementById('avg-transaction').textContent = `$${summary.avg_transaction.toFixed(2)}`;
+        
+        // Update sales table
+        const tableBody = document.getElementById('sales-table');
+        if (sales.length === 0) {
+            tableBody.innerHTML = '<tr><td colspan="8" class="p-3 text-center text-gray-500">No sales found</td></tr>';
+        } else {
+            tableBody.innerHTML = sales.map(sale => `
+                <tr class="border-t hover:bg-gray-50">
+                    <td class="p-3 font-medium">${sale.sale_id}</td>
+                    <td class="p-3">
+                        <div class="font-medium">${sale.product_name}</div>
+                        <div class="text-xs text-gray-500">${sale.product_id}</div>
+                    </td>
+                    <td class="p-3 text-right">${sale.quantity_sold}</td>
+                    <td class="p-3 text-right">$${sale.unit_price.toFixed(2)}</td>
+                    <td class="p-3 text-right font-semibold">$${sale.total_value.toFixed(2)}</td>
+                    <td class="p-3">${sale.payment_method || 'N/A'}</td>
+                    <td class="p-3">${sale.sold_by}</td>
+                    <td class="p-3 text-sm text-gray-600">${sale.sale_date}</td>
+                </tr>
+            `).join('');
+        }
+        
+        // Update top products
+        const topProductsDiv = document.getElementById('top-products');
+        if (summary.top_products.length === 0) {
+            topProductsDiv.innerHTML = '<p class="text-gray-500 text-center py-4">No data available</p>';
+        } else {
+            topProductsDiv.innerHTML = summary.top_products.map((product, index) => `
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold">
+                            ${index + 1}
+                        </div>
+                        <div>
+                            <div class="font-semibold">${product.name}</div>
+                            <div class="text-sm text-gray-600">${product.quantity} units sold</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-bold text-green-600">$${product.value.toFixed(2)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+    } catch (error) {
+        console.error('Error loading sales reports:', error);
+        alert('Error loading sales reports. Please try again.');
+    }
+}
+
+function applyFilters() {
+    const startDate = document.getElementById('start-date').value;
+    const endDate = document.getElementById('end-date').value;
+    const productId = document.getElementById('product-filter').value.trim();
+    const soldBy = document.getElementById('seller-filter').value.trim();
+    
+    currentFilters = {};
+    if (startDate) currentFilters.start_date = startDate;
+    if (endDate) currentFilters.end_date = endDate;
+    if (productId) currentFilters.product_id = productId;
+    if (soldBy) currentFilters.sold_by = soldBy;
+    
+    loadSalesReports();
+}
+
+function clearFilters() {
+    document.getElementById('start-date').value = '';
+    document.getElementById('end-date').value = '';
+    document.getElementById('product-filter').value = '';
+    document.getElementById('seller-filter').value = '';
+    currentFilters = {};
+    loadSalesReports();
+}
+
+function exportCSV() {
+    const params = new URLSearchParams(currentFilters);
+    window.location.href = `/api/manager/export-sales?${params}`;
+}
+
+// Set default date range (last 30 days)
+function setDefaultDates() {
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - 30);
+    
+    document.getElementById('end-date').value = endDate.toISOString().split('T')[0];
+    document.getElementById('start-date').value = startDate.toISOString().split('T')[0];
+    
+    currentFilters = {
+        start_date: startDate.toISOString().split('T')[0],
+        end_date: endDate.toISOString().split('T')[0]
+    };
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    setDefaultDates();
+    loadSalesReports();
+});
+</script>
+{% endblock %}
+{% endblock %}

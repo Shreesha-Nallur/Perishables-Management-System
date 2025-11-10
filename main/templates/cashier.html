@@ -1,0 +1,962 @@
+{% extends "base.html" %}
+
+{% block title %}Cashier POS - MarketMan{% endblock %}
+{% block page_title %}CASHIER / POINT OF SALE{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    
+    <!-- Left: Product Scan & Search -->
+    <div class="lg:col-span-2 space-y-6">
+        <div class="card">
+            <h3 class="text-xl font-semibold text-gray-800 mb-4">🔍 Scan / Search Product</h3>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Barcode Scanner</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="barcode-input" 
+                               class="flex-1 px-4 py-3 border-2 border-blue-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg"
+                               placeholder="Scan barcode or enter Product ID..."
+                               autofocus>
+                        <button onclick="startQRScanner()" class="px-6 py-3 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-lg font-semibold hover:from-purple-600 hover:to-purple-700 transition">
+                            📷 Scan QR
+                        </button>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">Press Enter after scanning to add product</p>
+                </div>
+                
+                <div class="text-center text-gray-500 text-sm font-semibold">OR</div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Search by Name</label>
+                    <input type="text" id="product-search" 
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                           placeholder="Type product name..."
+                           oninput="searchProducts(this.value)">
+                    <div id="search-results" class="mt-2 max-h-48 overflow-y-auto bg-white border rounded-lg shadow-lg hidden"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Current Bill Items -->
+        <div class="card">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-semibold text-gray-800">🛒 Current Bill</h3>
+                <span class="text-sm text-gray-600">Items: <span id="item-count" class="font-semibold">0</span></span>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="text-left p-3 font-semibold">Item</th>
+                            <th class="text-center p-3 font-semibold">Qty</th>
+                            <th class="text-right p-3 font-semibold">Price</th>
+                            <th class="text-right p-3 font-semibold">Total</th>
+                            <th class="text-center p-3 font-semibold">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bill-items">
+                        <tr>
+                            <td colspan="5" class="p-8 text-center text-gray-400">
+                                <div class="text-4xl mb-2">🛍️</div>
+                                <div>No items added yet</div>
+                                <div class="text-xs mt-1">Scan a product to get started</div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-3 gap-4">
+            <a href="{{ url_for('staff_inventory_dashboard') }}" class="p-4 bg-blue-50 hover:bg-blue-100 border-2 border-blue-200 rounded-lg transition text-center">
+                <div class="text-2xl mb-1">📦</div>
+                <div class="text-sm font-semibold text-blue-700">Inventory</div>
+            </a>
+            <button onclick="clearBill()" class="p-4 bg-red-50 hover:bg-red-100 border-2 border-red-200 rounded-lg transition">
+                <div class="text-2xl mb-1">🗑️</div>
+                <div class="text-sm font-semibold text-red-700">Clear Bill</div>
+            </button>
+            <button onclick="printLastReceipt()" class="p-4 bg-purple-50 hover:bg-purple-100 border-2 border-purple-200 rounded-lg transition">
+                <div class="text-2xl mb-1">🧾</div>
+                <div class="text-sm font-semibold text-purple-700">Last Receipt</div>
+            </button>
+        </div>
+    </div>
+    
+    <!-- Right: Bill Summary & Payment -->
+    <div class="space-y-6">
+        <div class="card bg-gradient-to-br from-blue-50 to-purple-50 border-2 border-blue-200">
+            <h3 class="text-xl font-semibold text-gray-800 mb-4">💵 Bill Summary</h3>
+            
+            <div class="space-y-3 mb-6">
+                <div class="flex justify-between text-gray-700">
+                    <span>Subtotal:</span>
+                    <span class="font-semibold text-lg" id="bill-subtotal">$0.00</span>
+                </div>
+                <div class="flex justify-between text-gray-700">
+                    <span>Tax (5%):</span>
+                    <span class="font-semibold text-lg" id="bill-tax">$0.00</span>
+                </div>
+                <div class="flex justify-between text-gray-700">
+                    <span>Discount:</span>
+                    <span class="font-semibold text-lg text-green-600" id="bill-discount">-$0.00</span>
+                </div>
+                <div class="border-t-2 border-gray-300 pt-3 flex justify-between text-2xl font-bold text-gray-900">
+                    <span>TOTAL:</span>
+                    <span id="bill-total">$0.00</span>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Discount (%)</label>
+                <input type="number" id="discount-input" min="0" max="100" value="0" step="1"
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                       oninput="applyDiscount(this.value)">
+            </div>
+            
+            <div class="mt-6 space-y-3">
+                <button onclick="generateBill()" id="complete-sale-btn" 
+                        class="w-full py-4 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg font-bold text-lg hover:from-green-600 hover:to-green-700 transition shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                    ✅ Complete Sale
+                </button>
+                <button onclick="clearBill()" class="w-full py-3 border-2 border-red-500 text-red-600 rounded-lg font-semibold hover:bg-red-50 transition">
+                    🗑️ Clear Bill
+                </button>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h3 class="text-lg font-semibold text-gray-800 mb-3">💳 Payment Method</h3>
+            <select id="payment-method" class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg font-semibold focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                <option value="card">💳 Credit/Debit Card</option>
+                <option value="upi">📱 UPI</option>
+                <option value="wallet">👛 Digital Wallet</option>
+                <option value="cash">💵 Cash</option>
+            </select>
+            <p class="text-xs text-gray-500 mt-2">Selected: <span id="payment-display" class="font-semibold">Credit/Debit Card</span></p>
+        </div>
+
+        <div class="card bg-gray-50">
+            <h3 class="text-lg font-semibold text-gray-800 mb-3">📊 Today's Summary</h3>
+            <div class="space-y-2 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Total Sales:</span>
+                    <span class="font-semibold" id="today-sales">$0.00</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Transactions:</span>
+                    <span class="font-semibold" id="today-transactions">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Items Sold:</span>
+                    <span class="font-semibold" id="today-items">0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Receipt Modal -->
+<div id="receiptModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+        <div class="text-center mb-6">
+            <div class="text-4xl mb-2">✅</div>
+            <h2 class="text-2xl font-bold text-green-600">Sale Complete!</h2>
+        </div>
+        
+        <div id="receipt-content" class="border-2 border-gray-300 rounded-lg p-4 mb-6 bg-gray-50">
+            <!-- Receipt will be populated here -->
+        </div>
+        
+        <div class="flex gap-4">
+            <button onclick="printReceipt()" class="flex-1 py-3 bg-blue-500 text-white rounded-lg font-semibold hover:bg-blue-600 transition">
+                🖨️ Print Receipt
+            </button>
+            <button onclick="closeReceiptModal()" class="flex-1 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition">
+                Close
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- QR Scanner Modal -->
+<div id="qrScannerModal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-gray-800">📷 QR Code Scanner</h2>
+            <button onclick="closeQRScanner()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+        </div>
+        
+        <div class="space-y-4">
+            <div class="relative bg-black rounded-lg overflow-hidden" style="aspect-ratio: 4/3;">
+                <video id="qr-video" class="w-full h-full object-cover" autoplay></video>
+                <canvas id="qr-canvas" class="hidden"></canvas>
+                <div id="qr-scanning-overlay" class="absolute inset-0 flex items-center justify-center">
+                    <div class="w-64 h-64 border-4 border-green-500 rounded-lg animate-pulse"></div>
+                </div>
+            </div>
+            
+            <div id="qr-status" class="text-center py-2 text-gray-600">
+                Position QR code in the frame
+            </div>
+            
+            <div class="flex gap-4">
+                <button onclick="captureQRFrame()" class="flex-1 py-3 bg-green-500 text-white rounded-lg font-semibold hover:bg-green-600 transition">
+                    📸 Capture & Scan
+                </button>
+                <button onclick="closeQRScanner()" class="flex-1 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition">
+                    Cancel
+                </button>
+            </div>
+            
+            <div class="text-center">
+                <p class="text-sm text-gray-500 mb-2">Or upload an image with QR code:</p>
+                <input type="file" id="qr-file-input" accept="image/*" class="hidden" onchange="handleQRFileUpload(event)">
+                <button onclick="document.getElementById('qr-file-input').click()" class="px-6 py-2 bg-purple-500 text-white rounded-lg font-semibold hover:bg-purple-600 transition">
+                    📁 Upload Image
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes slideOut {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+}
+
+#search-results::-webkit-scrollbar {
+    width: 6px;
+}
+
+#search-results::-webkit-scrollbar-thumb {
+    background: #cbd5e0;
+    border-radius: 3px;
+}
+</style>
+
+<script>
+// Global variables
+let currentInventoryData = [];
+let billItems = [];
+let lastSaleId = null;
+let lastSaleData = null;
+let discountPercent = 0;
+
+// Load inventory on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadInventory();
+    loadTodayStats();
+    
+    // Barcode scanner handler
+    const barcodeInput = document.getElementById('barcode-input');
+    barcodeInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const productId = this.value.trim().toUpperCase();
+            if (productId) {
+                addToBill(productId);
+                this.value = '';
+            }
+        }
+    });
+
+    // Payment method change handler
+    const paymentSelect = document.getElementById('payment-method');
+    paymentSelect.addEventListener('change', function() {
+        const displayText = this.options[this.selectedIndex].text.replace(/[^\w\s]/g, '').trim();
+        document.getElementById('payment-display').textContent = displayText;
+    });
+
+    // Keep focus on barcode input
+    setInterval(() => {
+        const modalVisible = !document.getElementById('receiptModal').classList.contains('hidden');
+        const activeElement = document.activeElement;
+        const isInputFocused = activeElement.tagName === 'INPUT' || activeElement.tagName === 'SELECT';
+        
+        if (!modalVisible && !isInputFocused) {
+            barcodeInput.focus();
+        }
+    }, 1000);
+});
+
+// Load inventory data
+async function loadInventory() {
+    try {
+        const response = await fetch('/api/staff/inventory');
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        
+        currentInventoryData = await response.json();
+        console.log('✅ Inventory loaded:', currentInventoryData.length, 'items');
+    } catch (error) {
+        console.error('❌ Error loading inventory:', error);
+        showToast('Error loading inventory: ' + error.message, 'red');
+    }
+}
+
+// Load today's statistics
+async function loadTodayStats() {
+    try {
+        const response = await fetch('/api/staff/today-stats');
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        
+        const stats = await response.json();
+        document.getElementById('today-sales').textContent = '$' + (stats.total_sales || 0).toFixed(2);
+        document.getElementById('today-transactions').textContent = stats.transaction_count || 0;
+        document.getElementById('today-items').textContent = stats.items_sold || 0;
+    } catch (error) {
+        console.error('Error loading stats:', error);
+    }
+}
+
+// Search Products
+function searchProducts(query) {
+    const resultsDiv = document.getElementById('search-results');
+    
+    if (!query || query.length < 2) {
+        resultsDiv.classList.add('hidden');
+        return;
+    }
+    
+    const filtered = currentInventoryData.filter(p => 
+        p.name.toLowerCase().includes(query.toLowerCase()) ||
+        p.id.toLowerCase().includes(query.toLowerCase()) ||
+        (p.category && p.category.toLowerCase().includes(query.toLowerCase()))
+    );
+    
+    if (filtered.length === 0) {
+        resultsDiv.innerHTML = '<div class="p-3 text-gray-500">No products found</div>';
+        resultsDiv.classList.remove('hidden');
+        return;
+    }
+    
+    resultsDiv.innerHTML = filtered.slice(0, 8).map(p => `
+        <div class="p-3 hover:bg-blue-50 cursor-pointer border-b flex justify-between items-center" onclick="addToBill('${p.id}')">
+            <div>
+                <div class="font-semibold">${p.name}</div>
+                <div class="text-xs text-gray-600">${p.id} - ${p.category || 'N/A'}</div>
+            </div>
+            <div class="text-right">
+                <div class="font-bold text-green-600">$${(p.value || 0).toFixed(2)}</div>
+                <div class="text-xs ${p.quantity > 10 ? 'text-gray-500' : 'text-red-500'}">Stock: ${p.quantity || 0}</div>
+            </div>
+        </div>
+    `).join('');
+    resultsDiv.classList.remove('hidden');
+}
+
+// Add product to bill
+function addToBill(productId) {
+    const product = currentInventoryData.find(p => p.id === productId);
+    
+    if (!product) {
+        showToast('❌ Product not found: ' + productId, 'red');
+        return;
+    }
+    
+    if (product.quantity <= 0) {
+        showToast('❌ Product out of stock!', 'red');
+        return;
+    }
+    
+    const existingItem = billItems.find(item => item.id === productId);
+    
+    if (existingItem) {
+        if (existingItem.quantity >= product.quantity) {
+            showToast('❌ Not enough stock! Only ' + product.quantity + ' available', 'red');
+            return;
+        }
+        existingItem.quantity++;
+    } else {
+        billItems.push({
+            id: product.id,
+            name: product.name,
+            price: product.value || 0,
+            quantity: 1,
+            maxStock: product.quantity
+        });
+    }
+    
+    updateBillDisplay();
+    document.getElementById('search-results').classList.add('hidden');
+    document.getElementById('product-search').value = '';
+    playBeep();
+}
+
+// Remove item from bill
+function removeFromBill(productId) {
+    billItems = billItems.filter(item => item.id !== productId);
+    updateBillDisplay();
+}
+
+// Update quantity in bill
+function updateBillQuantity(productId, delta) {
+    const item = billItems.find(i => i.id === productId);
+    if (!item) return;
+    
+    const newQty = item.quantity + delta;
+    
+    if (newQty <= 0) {
+        removeFromBill(productId);
+        return;
+    }
+    
+    if (newQty > item.maxStock) {
+        showToast('❌ Not enough stock! Only ' + item.maxStock + ' available', 'red');
+        return;
+    }
+    
+    item.quantity = newQty;
+    updateBillDisplay();
+}
+
+// Apply discount
+function applyDiscount(percent) {
+    discountPercent = parseFloat(percent) || 0;
+    if (discountPercent < 0) discountPercent = 0;
+    if (discountPercent > 100) discountPercent = 100;
+    updateBillDisplay();
+}
+
+// Update bill display
+function updateBillDisplay() {
+    const billTable = document.getElementById('bill-items');
+    const itemCount = document.getElementById('item-count');
+    
+    if (billItems.length === 0) {
+        billTable.innerHTML = `
+            <tr>
+                <td colspan="5" class="p-8 text-center text-gray-400">
+                    <div class="text-4xl mb-2">🛍️</div>
+                    <div>No items added yet</div>
+                    <div class="text-xs mt-1">Scan a product to get started</div>
+                </td>
+            </tr>
+        `;
+        itemCount.textContent = '0';
+        document.getElementById('bill-subtotal').textContent = '$0.00';
+        document.getElementById('bill-tax').textContent = '$0.00';
+        document.getElementById('bill-discount').textContent = '-$0.00';
+        document.getElementById('bill-total').textContent = '$0.00';
+        return;
+    }
+    
+    let subtotal = 0;
+    
+    billTable.innerHTML = billItems.map(item => {
+        const total = item.price * item.quantity;
+        subtotal += total;
+        
+        return `
+            <tr class="border-t hover:bg-gray-50">
+                <td class="p-3">
+                    <div class="font-semibold">${item.name}</div>
+                    <div class="text-xs text-gray-500">${item.id}</div>
+                </td>
+                <td class="p-3 text-center">
+                    <div class="flex items-center justify-center space-x-2">
+                        <button onclick="updateBillQuantity('${item.id}', -1)" 
+                                class="w-7 h-7 bg-gray-200 hover:bg-gray-300 rounded font-bold text-gray-700">-</button>
+                        <span class="font-bold w-10 text-center text-lg">${item.quantity}</span>
+                        <button onclick="updateBillQuantity('${item.id}', 1)" 
+                                class="w-7 h-7 bg-gray-200 hover:bg-gray-300 rounded font-bold text-gray-700">+</button>
+                    </div>
+                </td>
+                <td class="p-3 text-right font-semibold">$${item.price.toFixed(2)}</td>
+                <td class="p-3 text-right font-bold text-lg">$${total.toFixed(2)}</td>
+                <td class="p-3 text-center">
+                    <button onclick="removeFromBill('${item.id}')" 
+                            class="text-red-600 hover:text-red-800 text-xl">🗑️</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+    
+    const discount = subtotal * (discountPercent / 100);
+    const afterDiscount = subtotal - discount;
+    const tax = afterDiscount * 0.05;
+    const total = afterDiscount + tax;
+    
+    itemCount.textContent = billItems.reduce((sum, item) => sum + item.quantity, 0);
+    document.getElementById('bill-subtotal').textContent = '$' + subtotal.toFixed(2);
+    document.getElementById('bill-discount').textContent = '-$' + discount.toFixed(2);
+    document.getElementById('bill-tax').textContent = '$' + tax.toFixed(2);
+    document.getElementById('bill-total').textContent = '$' + total.toFixed(2);
+}
+
+// Generate Bill and Complete Sale
+async function generateBill() {
+    if (billItems.length === 0) {
+        showToast('❌ Please add items to the bill first!', 'red');
+        return;
+    }
+    
+    const paymentMethod = document.getElementById('payment-method').value;
+    if (!paymentMethod) {
+        showToast('❌ Please select a payment method!', 'red');
+        return;
+    }
+    
+    const subtotal = billItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    const discount = subtotal * (discountPercent / 100);
+    const afterDiscount = subtotal - discount;
+    const tax = afterDiscount * 0.05;
+    const total = afterDiscount + tax;
+    
+    const btn = document.getElementById('complete-sale-btn');
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Processing...';
+    
+    try {
+        const payload = {
+            items: billItems.map(item => ({
+                id: item.id,
+                name: item.name,
+                price: Number(item.price.toFixed(2)),
+                quantity: Number(item.quantity)
+            })),
+            payment_method: paymentMethod,
+            subtotal: Number(subtotal.toFixed(2)),
+            discount: Number(discount.toFixed(2)),
+            tax: Number(tax.toFixed(2)),
+            total: Number(total.toFixed(2)),
+            discount_percent: Number(discountPercent)
+        };
+        
+        console.log('Sending sale:', payload);
+        
+        const response = await fetch('/api/staff/process-sale', {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+        
+        const contentType = response.headers.get("content-type");
+        if (!contentType || !contentType.includes("application/json")) {
+            const text = await response.text();
+            throw new Error('Server error: ' + text.substring(0, 100));
+        }
+        
+        const result = await response.json();
+        console.log('Sale response:', result);
+        
+        if (response.ok && result.success) {
+            lastSaleId = result.sale_id;
+            lastSaleData = {
+                sale_id: result.sale_id,
+                items: payload.items,
+                payment_method: paymentMethod,
+                subtotal: payload.subtotal,
+                discount: payload.discount,
+                tax: payload.tax,
+                total: payload.total,
+                discount_percent: discountPercent,
+                timestamp: new Date().toISOString()
+            };
+            
+            showReceipt(lastSaleData);
+            
+            billItems = [];
+            discountPercent = 0;
+            document.getElementById('discount-input').value = 0;
+            updateBillDisplay();
+            
+            await Promise.all([loadInventory(), loadTodayStats()]);
+            showToast('✅ Sale completed successfully!', 'green');
+        } else {
+            throw new Error(result.error || 'Sale processing failed');
+        }
+    } catch (error) {
+        console.error('Sale error:', error);
+        showToast('❌ ' + error.message, 'red');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '✅ Complete Sale';
+    }
+}
+
+// Show receipt modal
+function showReceipt(saleData) {
+    const modal = document.getElementById('receiptModal');
+    const content = document.getElementById('receipt-content');
+    
+    const timestamp = saleData.timestamp ? new Date(saleData.timestamp).toLocaleString() : new Date().toLocaleString();
+    
+    content.innerHTML = `
+        <div class="text-center mb-4">
+            <h3 class="font-bold text-lg">MarketMan</h3>
+            <p class="text-xs text-gray-600">Thank you for your purchase!</p>
+        </div>
+        <div class="border-t border-b border-gray-300 py-2 mb-2">
+            <div class="text-xs text-gray-600">Sale ID: #${saleData.sale_id}</div>
+            <div class="text-xs text-gray-600">${timestamp}</div>
+            <div class="text-xs text-gray-600">Payment: ${saleData.payment_method.toUpperCase()}</div>
+        </div>
+        ${saleData.items.map(item => `
+            <div class="flex justify-between text-sm mb-1">
+                <span>${item.name} x${item.quantity}</span>
+                <span>$${(item.price * item.quantity).toFixed(2)}</span>
+            </div>
+        `).join('')}
+        <div class="border-t border-gray-300 mt-2 pt-2">
+            <div class="flex justify-between text-sm">
+                <span>Subtotal:</span>
+                <span>$${saleData.subtotal.toFixed(2)}</span>
+            </div>
+            ${saleData.discount > 0 ? `
+            <div class="flex justify-between text-sm text-green-600">
+                <span>Discount (${saleData.discount_percent}%):</span>
+                <span>-$${saleData.discount.toFixed(2)}</span>
+            </div>
+            ` : ''}
+            <div class="flex justify-between text-sm">
+                <span>Tax (5%):</span>
+                <span>$${saleData.tax.toFixed(2)}</span>
+            </div>
+            <div class="flex justify-between text-lg font-bold mt-2">
+                <span>TOTAL:</span>
+                <span>$${saleData.total.toFixed(2)}</span>
+            </div>
+        </div>
+    `;
+    
+    modal.classList.remove('hidden');
+}
+
+// Close receipt modal
+function closeReceiptModal() {
+    document.getElementById('receiptModal').classList.add('hidden');
+    document.getElementById('barcode-input').focus();
+}
+
+// Print receipt
+function printReceipt() {
+    const content = document.getElementById('receipt-content').innerHTML;
+    const printWindow = window.open('', '', 'height=600,width=400');
+    printWindow.document.write('<html><head><title>Receipt</title>');
+    printWindow.document.write('<style>body{font-family:monospace;padding:20px;} @media print { body { padding: 10px; } }</style>');
+    printWindow.document.write('</head><body>');
+    printWindow.document.write(content);
+    printWindow.document.write('</body></html>');
+    printWindow.document.close();
+    printWindow.print();
+}
+
+// Clear Bill
+function clearBill() {
+    if (!billItems.length) {
+        showToast('ℹ️ Bill is already empty!', 'blue');
+        return;
+    }
+    
+    if (confirm('⚠️ Clear the entire bill?\n\nThis will remove all ' + billItems.length + ' items.')) {
+        billItems = [];
+        discountPercent = 0;
+        document.getElementById('discount-input').value = 0;
+        updateBillDisplay();
+        showToast('✅ Bill cleared!', 'green');
+    }
+}
+
+// Print last receipt
+async function printLastReceipt() {
+    if (!lastSaleId || !lastSaleData) {
+        showToast('❌ No recent sale found!', 'red');
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/staff/receipt/${lastSaleId}`);
+        if (response.ok) {
+            const receipt = await response.json();
+            if (receipt.success) {
+                showReceipt(receipt);
+            } else {
+                showReceipt(lastSaleData);
+            }
+        } else {
+            showReceipt(lastSaleData);
+        }
+    } catch (error) {
+        console.error('Error loading receipt:', error);
+        if (lastSaleData) {
+            showReceipt(lastSaleData);
+        } else {
+            showToast('❌ Error loading receipt', 'red');
+        }
+    }
+}
+
+// Toast notification
+function showToast(message, color) {
+    const colors = {
+        red: '#ef4444',
+        green: '#10b981',
+        blue: '#3b82f6',
+        yellow: '#f59e0b'
+    };
+    
+    console.log(`[${color.toUpperCase()}] ${message}`);
+    
+    const toast = document.createElement('div');
+    toast.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: ${colors[color] || '#6b7280'};
+        color: white;
+        padding: 16px 24px;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        z-index: 9999;
+        font-weight: 600;
+        max-width: 400px;
+        animation: slideIn 0.3s ease-out;
+    `;
+    toast.textContent = message;
+    
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.style.animation = 'slideOut 0.3s ease-out';
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
+}
+
+// Audio feedback
+function playBeep() {
+    try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        oscillator.frequency.value = 800;
+        oscillator.type = 'sine';
+        gainNode.gain.value = 0.3;
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.1);
+    } catch (e) {
+        console.log('Audio not supported');
+    }
+}
+
+// ============ QR CODE SCANNER FUNCTIONS ============
+
+let qrStream = null;
+let qrScanInterval = null;
+
+// Start QR Scanner
+async function startQRScanner() {
+    const modal = document.getElementById('qrScannerModal');
+    const video = document.getElementById('qr-video');
+    const status = document.getElementById('qr-status');
+    
+    modal.classList.remove('hidden');
+    status.textContent = 'Initializing camera...';
+    
+    try {
+        // Request camera access
+        qrStream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: 'environment' } // Use back camera on mobile
+        });
+        
+        video.srcObject = qrStream;
+        status.textContent = 'Position QR code in the frame';
+        
+        // Auto-scan every 500ms
+        qrScanInterval = setInterval(captureQRFrame, 500);
+        
+    } catch (error) {
+        console.error('Camera access error:', error);
+        status.textContent = '❌ Camera access denied';
+        showToast('Camera access denied. Please allow camera permission.', 'red');
+    }
+}
+
+// Close QR Scanner
+function closeQRScanner() {
+    const modal = document.getElementById('qrScannerModal');
+    const video = document.getElementById('qr-video');
+    
+    // Stop camera stream
+    if (qrStream) {
+        qrStream.getTracks().forEach(track => track.stop());
+        qrStream = null;
+    }
+    
+    // Stop auto-scan interval
+    if (qrScanInterval) {
+        clearInterval(qrScanInterval);
+        qrScanInterval = null;
+    }
+    
+    video.srcObject = null;
+    modal.classList.add('hidden');
+    
+    // Refocus on barcode input
+    document.getElementById('barcode-input').focus();
+}
+
+// Capture and scan QR frame
+async function captureQRFrame() {
+    const video = document.getElementById('qr-video');
+    const canvas = document.getElementById('qr-canvas');
+    const status = document.getElementById('qr-status');
+    
+    if (!video.videoWidth) return; // Video not ready
+    
+    // Set canvas dimensions to match video
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    // Draw current video frame to canvas
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    
+    // Convert canvas to base64 image
+    const imageData = canvas.toDataURL('image/jpeg', 0.8);
+    
+    try {
+        const response = await fetch('/api/staff/scan-qr-webcam', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: imageData })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success && result.product) {
+            // QR code detected and product found!
+            status.textContent = '✅ QR code detected!';
+            playBeep();
+            
+            // Add product to bill
+            const product = result.product;
+            const existingItem = billItems.find(item => item.id === product.id);
+            
+            if (existingItem) {
+                if (existingItem.quantity >= product.stock) {
+                    showToast('❌ Not enough stock available!', 'red');
+                    return;
+                }
+                existingItem.quantity++;
+            } else {
+                billItems.push({
+                    id: product.id,
+                    name: product.name,
+                    price: product.price,
+                    quantity: 1,
+                    maxStock: product.stock
+                });
+            }
+            
+            updateBillDisplay();
+            showToast(`✅ Added: ${product.name}`, 'green');
+            closeQRScanner();
+            
+        } else if (result.error && !result.error.includes('No QR code detected')) {
+            // Show error only if it's not just "no QR detected" (which is normal during scanning)
+            status.textContent = result.error;
+        }
+    } catch (error) {
+        console.error('QR scan error:', error);
+    }
+}
+
+// Handle QR code from uploaded file
+async function handleQRFileUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    const status = document.getElementById('qr-status');
+    status.textContent = 'Processing image...';
+    
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    try {
+        const response = await fetch('/api/staff/scan-qr-upload', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const result = await response.json();
+        
+        if (result.success && result.product) {
+            status.textContent = '✅ QR code detected!';
+            playBeep();
+            
+            const product = result.product;
+            const existingItem = billItems.find(item => item.id === product.id);
+            
+            if (existingItem) {
+                if (existingItem.quantity >= product.stock) {
+                    showToast('❌ Not enough stock available!', 'red');
+                    return;
+                }
+                existingItem.quantity++;
+            } else {
+                billItems.push({
+                    id: product.id,
+                    name: product.name,
+                    price: product.price,
+                    quantity: 1,
+                    maxStock: product.stock
+                });
+            }
+            
+            updateBillDisplay();
+            showToast(`✅ Added: ${product.name}`, 'green');
+            closeQRScanner();
+            
+        } else {
+            status.textContent = '❌ ' + (result.error || 'No QR code found');
+            showToast(result.error || 'No QR code found in image', 'red');
+        }
+    } catch (error) {
+        console.error('Upload error:', error);
+        status.textContent = '❌ Error processing image';
+        showToast('Error processing image', 'red');
+    }
+    
+    // Reset file input
+    event.target.value = '';
+}
+</script>
+{% endblock %}

@@ -1,0 +1,119 @@
+<!-- templates/manager_dashboard.html -->
+{% extends "base.html" %}
+
+{% block title %}Manager Dashboard - MarketMan{% endblock %}
+{% block page_title %}MANAGER DASHBOARD{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    
+    <!-- Left Column -->
+    <div class="space-y-6">
+        <!-- Sales Card -->
+        <div class="card">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-gray-600 font-semibold">Recent Sales</h3>
+                <a href="#" class="text-sm text-blue-500">Full report ></a>
+            </div>
+            
+            <table class="w-full text-sm" id="sales-table">
+                <thead class="text-gray-500 border-b">
+                    <tr>
+                        <th class="text-left pb-2">Product</th>
+                        <th class="text-left pb-2">Date</th>
+                        <th class="text-left pb-2">Qty</th>
+                        <th class="text-right pb-2">Value</th>
+                    </tr>
+                </thead>
+                <tbody id="sales-body">
+                    <tr><td colspan="4" class="py-4 text-center">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Right Column -->
+    <div class="space-y-6">
+        <!-- Waste Card -->
+        <div class="card">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-gray-600 font-semibold">Waste</h3>
+                <a href="#" class="text-sm text-blue-500">Report ></a>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-4">
+                <div>
+                    <div class="text-sm text-gray-500">Today</div>
+                    <div class="text-xl font-bold text-gray-800" id="waste-today">$0.00</div>
+                </div>
+                <div>
+                    <div class="text-sm text-gray-500">Yesterday</div>
+                    <div class="text-xl font-bold text-gray-800" id="waste-yesterday">$0.00</div>
+                </div>
+                <div>
+                    <div class="text-sm text-gray-500">This week</div>
+                    <div class="text-xl font-bold text-gray-800" id="waste-week">$0.00</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Fetch data from API
+    async function fetchData(endpoint) {
+        try {
+            const response = await fetch(endpoint, {
+                credentials: 'include' // Include cookies for session
+            });
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            return await response.json();
+        } catch (error) {
+            console.error(`Error fetching ${endpoint}:`, error);
+            return null;
+        }
+    }
+
+    // Load Recent Sales
+    async function loadRecentSales() {
+        const data = await fetchData('/api/manager/recent_sales');
+        if (!data) return;
+        
+        const tbody = document.getElementById('sales-body');
+        if (data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-gray-500">No recent sales</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = data.map(s => `
+            <tr class="border-t hover:bg-gray-50">
+                <td class="py-2">${s.product_name}</td>
+                <td>${s.sale_date}</td>
+                <td>${s.quantity}</td>
+                <td class="text-right text-green-600">$${s.value.toFixed(2)}</td>
+            </tr>
+        `).join('');
+    }
+
+    // Load Waste Data
+    async function loadWaste() {
+        const data = await fetchData('/api/manager/waste');
+        if (!data) return;
+        
+        document.getElementById('waste-today').textContent = `$${data.today.toFixed(2)}`;
+        document.getElementById('waste-yesterday').textContent = `$${data.yesterday.toFixed(2)}`;
+        document.getElementById('waste-week').textContent = `$${data.week.toFixed(2)}`;
+    }
+
+    // Initialize Dashboard
+    async function initDashboard() {
+        await Promise.all([
+            loadRecentSales(),
+            loadWaste()
+        ]);
+    }
+
+    // Load on page ready
+    document.addEventListener('DOMContentLoaded', initDashboard);
+</script>
+{% endblock %}
